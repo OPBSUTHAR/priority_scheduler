@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ER Priority Scheduling Simulation</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f8ff; /* Alice Blue */
+            color: #191970; /* Midnight Blue */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        canvas {
+            background-color: #ffffff;
+            border: 2px solid #191970;
+            border-radius: 15px;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="simulationCanvas" width="1200" height="700"></canvas>
+
+    <script>
+        const canvas = document.getElementById('simulationCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // --- Constants (mirrors the Pygame version) ---
+        const SCREEN_WIDTH = canvas.width;
+        const SCREEN_HEIGHT = canvas.height;
+        const BG_COLOR = "#f0f8ff";
+        const FONT_COLOR = "#191970";
+        const PANEL_COLOR = "#dcdcdc";
+
+        const PRIORITIES = {
+            1: { name: "Critical", color: "#dc143c" }, // Crimson
+            2: { name: "Urgent", color: "#ff8c00" },   // DarkOrange
+            3: { name: "Stable", color: "#ffd700" }    // Gold
+        };
+
+        // --- Patient Class (JavaScript version) ---
+        class Patient {
+            constructor(priority) {
+                this.id = Math.floor(Math.random() * 900) + 100;
+                this.priority = priority;
+                this.treatment_time = Math.floor(Math.random() * 251) + 150;
+                this.remaining_time = this.treatment_time;
+                this.wait_time = 0;
+            }
+        }
+
+        // --- Button Class (JavaScript version) ---
+        class Button {
+            constructor(x, y, width, height, text, color, hoverColor) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+                this.text = text;
+                this.color = color;
+                this.hoverColor = hoverColor;
+                this.isHovered = false;
+            }
+
+            draw() {
+                const drawColor = this.isHovered ? this.hoverColor : this.color;
+                ctx.fillStyle = drawColor;
+                ctx.strokeStyle = FONT_COLOR;
+                ctx.lineWidth = 2;
+                
+                ctx.beginPath();
+                ctx.roundRect(this.x, this.y, this.width, this.height, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = FONT_COLOR;
+                ctx.font = "bold 20px Arial";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(this.text, this.x + this.width / 2, this.y + this.height / 2);
+            }
+
+            isClicked(mouseX, mouseY) {
+                return mouseX > this.x && mouseX < this.x + this.width &&
+                       mouseY > this.y && mouseY < this.y + this.height;
+            }
+        }
+
+        // --- State Variables ---
+        let simulationTime = 0;
+        let isPaused = true;
+        let waiting_queue = [];
+        let current_patient = null;
+        let treated_patients = [];
+
+        const buttons = [
+            new Button(980, 150, 200, 50, "Add Critical (P1)", PRIORITIES[1].color, "#ff6347"),
+            new Button(980, 210, 200, 50, "Add Urgent (P2)", PRIORITIES[2].color, "#ffa500"),
+            new Button(980, 270, 200, 50, "Add Stable (P3)", PRIORITIES[3].color, "#ffff00"),
+            new Button(980, 400, 200, 50, "PAUSE / RESUME", "#add8e6", "#87cefa"),
+            new Button(980, 460, 200, 50, "RESET", "#d3d3d3", "#c0c0c0"),
+        ];
+
+        // --- Event Listeners ---
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            buttons.forEach(btn => {
+                btn.isHovered = btn.isClicked(mouseX, mouseY);
+            });
+        });
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+
+            if (buttons[0].isClicked(mouseX, mouseY)) waiting_queue.push(new Patient(1));
+            if (buttons[1].isClicked(mouseX, mouseY)) waiting_queue.push(new Patient(2));
+            if (buttons[2].isClicked(mouseX, mouseY)) waiting_queue.push(new Patient(3));
+            if (buttons[3].isClicked(mouseX, mouseY)) isPaused = !isPaused;
+            if (buttons[4].isClicked(mouseX, mouseY)) {
+                simulationTime = 0;
+                isPaused = true;
+                waiting_queue = [];
+                current_patient = null;
+                treated_patients = [];
+            }
+        });
+
+        // --- Drawing Functions ---
+        function drawPanel(x, y, w, h, title) {
+            ctx.fillStyle = PANEL_COLOR;
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, 15);
+            ctx.fill();
+            
+            ctx.fillStyle = FONT_COLOR;
+            ctx.font = "bold 24px Arial";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+            ctx.fillText(title, x + 20, y + 10);
+        }
+        
+        function drawPatient(patient, x, y) {
+            const width = 180, height = 80;
+            ctx.fillStyle = PRIORITIES[patient.priority].color;
+            ctx.strokeStyle = FONT_COLOR;
+            ctx.lineWidth = 2;
+            
+            ctx.beginPath();
+            ctx.roundRect(x, y, width, height, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = FONT_COLOR;
+            ctx.font = "16px Arial";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "top";
+            
+            ctx.fillText(`Patient ID: ${patient.id}`, x + 10, y + 10);
+            ctx.fillText(`Priority: ${patient.priority} (${PRIORITIES[patient.priority].name})`, x + 10, y + 30);
+            ctx.fillText(`Time Left: ${patient.remaining_time}`, x + 10, y + 50);
+        }
+
+        function draw() {
+            // Clear screen
+            ctx.clearRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+            // Draw Titles
+            ctx.fillStyle = FONT_COLOR;
+            ctx.font = "bold 32px Arial";
+            ctx.textAlign = "left";
+            ctx.fillText("ER Scheduling Simulation", 20, 20);
+            ctx.font = "bold 24px Arial";
+            ctx.fillText(`Simulation Time: ${simulationTime}`, 950, 20);
+            if (isPaused) {
+                ctx.fillStyle = "red";
+                ctx.fillText("PAUSED", 1000, 50);
+            }
+
+            // Draw Waiting Room
+            drawPanel(20, 80, 350, 600, "Waiting Room");
+            waiting_queue.forEach((patient, i) => {
+                if (i < 5) drawPatient(patient, 80, 140 + i * 100);
+            });
+            if (waiting_queue.length > 5) {
+                 ctx.fillStyle = FONT_COLOR;
+                 ctx.font = "bold 24px Arial";
+                 ctx.fillText(`+ ${waiting_queue.length - 5} more...`, 120, 650);
+            }
+
+            // Draw Treatment Room
+            drawPanel(400, 80, 520, 250, "Treatment Room (CPU)");
+             if (current_patient) {
+                drawPatient(current_patient, 570, 160);
+                ctx.font = "60px Arial";
+                ctx.fillText("👨‍⚕️", 450, 180);
+            } else {
+                ctx.fillStyle = FONT_COLOR;
+                ctx.font = "bold 24px Arial";
+                ctx.fillText("Doctor is available", 550, 180);
+            }
+
+            // Draw Discharged Patients
+            drawPanel(400, 360, 520, 320, "Discharged Patients");
+             treated_patients.slice(-4).forEach((patient, i) => {
+                drawPatient(patient, 420 + (i % 2 * 250), 420 + (Math.floor(i / 2) * 100));
+            });
+
+            // Draw Controls
+            drawPanel(950, 80, 230, 600, "Controls");
+            buttons.forEach(btn => btn.draw());
+        }
+
+        // --- Main Simulation Loop (like the 'while running' in Pygame) ---
+        function update() {
+            if (isPaused) return;
+
+            simulationTime++;
+
+            waiting_queue.forEach(p => p.wait_time++);
+
+            waiting_queue.sort((a, b) => a.priority - b.priority);
+
+            if (waiting_queue.length > 0) {
+                const highestPrioWaiting = waiting_queue[0];
+                if (current_patient === null) {
+                    current_patient = waiting_queue.shift();
+                } else if (highestPrioWaiting.priority < current_patient.priority) {
+                    console.log(`PREEMPTION: P${highestPrioWaiting.id} interrupts P${current_patient.id}`);
+                    waiting_queue.push(current_patient);
+                    current_patient = waiting_queue.shift();
+                }
+            }
+
+            if (current_patient) {
+                current_patient.remaining_time--;
+                if (current_patient.remaining_time <= 0) {
+                    console.log(`COMPLETED: P${current_patient.id} treated.`);
+                    treated_patients.push(current_patient);
+                    current_patient = null;
+                }
+            }
+        }
+        
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop); // This keeps the loop running
+        }
+
+        // Start the simulation
+        gameLoop();
+    </script>
+</body>
+</html>
