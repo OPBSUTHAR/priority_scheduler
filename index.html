@@ -3,259 +3,768 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ER Priority Scheduling Simulation</title>
+    <title>Interactive CPU Scheduler Simulation</title>
     <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
         body {
-            font-family: Arial, sans-serif;
-            background-color: #f0f8ff; /* Alice Blue */
-            color: #191970; /* Midnight Blue */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            color: #333;
             display: flex;
-            justify-content: center;
+            flex-direction: column;
             align-items: center;
+            min-height: 100vh;
             padding: 20px;
         }
-        canvas {
-            background-color: #ffffff;
-            border: 2px solid #191970;
+        .container {
+            width: 100%;
+            max-width: 1300px;
+            background: rgba(255, 255, 255, 0.9);
             border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            margin-top: 20px;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #2c3e50;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .simulation-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .panels-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+        .panel {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            height: 200px;
+            overflow: hidden;
+        }
+        .panel-large {
+            grid-column: span 2;
+            height: 250px;
+        }
+        .panel h2 {
+            color: #2c3e50;
+            font-size: 1.3rem;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #3498db;
+        }
+        .controls {
+            background: #ecf0f1;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        .scheduler-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .patient-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 12px 15px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+        }
+        .scheduler-btn {
+            background: #3498db;
+            color: white;
+        }
+        .scheduler-btn.active {
+            background: #2980b9;
+            box-shadow: 0 0 10px rgba(41, 128, 185, 0.5);
+        }
+        .critical-btn {
+            background: #e74c3c;
+            color: white;
+        }
+        .urgent-btn {
+            background: #f39c12;
+            color: white;
+        }
+        .stable-btn {
+            background: #f1c40f;
+            color: white;
+        }
+        .control-btn {
+            background: #95a5a6;
+            color: white;
+            font-size: 1.1rem;
+            padding: 15px;
+        }
+        .reset-btn {
+            background: #bdc3c7;
+            color: white;
+            font-size: 1.1rem;
+            padding: 15px;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        .gantt-chart {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        .gantt-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .gantt-content {
+            height: 110px; /* extra space for time labels */
+            background: #f8f9fa;
+            border-radius: 8px;
+            position: relative;
+            overflow: visible; /* allow labels outside */
+            padding-bottom: 20px; /* space for labels */
+        }
+        .gantt-bar {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            position: absolute;
+            border-radius: 8px;
+        }
+        .metrics {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            padding: 10px;
+            text-align: center;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+        .patient {
+            display: inline-block;
+            padding: 8px 15px;
+            border-radius: 20px;
+            margin: 5px;
+            font-weight: bold;
+            color: white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+        .critical {
+            background: #e74c3c;
+        }
+        .urgent {
+            background: #f39c12;
+        }
+        .stable {
+            background: #f1c40f;
+        }
+        .current-patient {
+            animation: pulse 1.5s infinite;
+            box-shadow: 0 0 15px rgba(231, 76, 60, 0.8);
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .time-display {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #2c3e50;
+            text-align: center;
+            margin: 15px 0;
+            padding: 10px;
+            background: rgba(52, 152, 219, 0.2);
+            border-radius: 8px;
+        }
+        .instructions {
+            background: #d6eaf8;
+            border-left: 4px solid #3498db;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 0 8px 8px 0;
+        }
+        .instructions h3 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        .instructions ul {
+            margin-left: 20px;
+        }
+        .instructions li {
+            margin-bottom: 5px;
+        }
+
+        /* Panel scrolling helpers (previously misplaced at file end) */
+        .panel {
+            max-height: 200px; /* Or your desired fixed height */
+            overflow-y: auto; /* Enable vertical scrolling */
+            -webkit-overflow-scrolling: touch; /* Smooth scrolling for iOS */
+        }
+
+        .panel-large {
+            max-height: 250px; /* Or your desired fixed height */
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* Specific styles for metrics table to allow scrolling within its panel */
+        .metrics table {
+            display: block; /* Make table a block element to control its height */
+            max-height: 200px; /* Adjust as needed */
+            overflow-y: auto; /* Enable scrolling for the table body */
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .metrics thead, .metrics tbody tr {
+            display: table; /* Keep table header and rows as table elements */
+            width: 100%;
+            table-layout: fixed; /* Fix table layout for consistent column widths */
+        }
+
+        .metrics thead {
+            width: calc(100% - 17px); /* Adjust for scrollbar width */
         }
     </style>
 </head>
 <body>
-    <canvas id="simulationCanvas" width="1200" height="700"></canvas>
+    <header>
+        <h1>Interactive CPU Scheduler Simulation</h1>
+        <div class="time-display">Simulation Time: <span id="time">0</span></div>
+    </header>
+
+    <div class="container">
+        <div class="simulation-container">
+            <div class="panels-container">
+                <div class="panel">
+                    <h2>Waiting Room</h2>
+                    <div id="waiting-room"></div>
+                </div>
+                <div class="panel">
+                    <h2>Treatment Room (CPU)</h2>
+                    <div id="treatment-room">Doctor is available</div>
+                </div>
+                <div class="panel">
+                    <h2>Discharged Patients</h2>
+                    <div id="discharged-patients"></div>
+                </div>
+                <div class="panel">
+                    <h2>Performance Metrics</h2>
+                    <div id="metrics-summary">No data yet</div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <h2>Controls</h2>
+                <div class="scheduler-buttons">
+                    <button class="scheduler-btn active" data-algo="priority">Priority</button>
+                    <button class="scheduler-btn" data-algo="fcfs">FCFS</button>
+                    <button class="scheduler-btn" data-algo="sjf">SJF</button>
+                    <button class="scheduler-btn" data-algo="rr">Round Robin</button>
+                </div>
+
+                <div class="patient-buttons">
+                    <button class="critical-btn" data-priority="1">Add Critical (P1)</button>
+                    <button class="urgent-btn" data-priority="2">Add Urgent (P2)</button>
+                    <button class="stable-btn" data-priority="3">Add Stable (P3)</button>
+                </div>
+
+                <button class="control-btn" id="start">START</button>
+                <button class="control-btn" id="pause-resume">PAUSE / RESUME</button>
+                <button class="reset-btn" id="reset">RESET</button>
+            </div>
+        </div>
+
+        <div class="gantt-chart">
+            <div class="gantt-header">
+                <h2>Gantt Chart (<span id="algo-name">Priority</span>)</h2>
+            </div>
+            <div class="gantt-content" id="gantt-chart"></div>
+        </div>
+
+        <div class="metrics">
+            <h2>Performance Metrics</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Patient</th>
+                        <th>Burst</th>
+                        <th>Arrival</th>
+                        <th>Finish</th>
+                        <th>Turnaround</th>
+                        <th>Wait Time</th>
+                    </tr>
+                </thead>
+                <tbody id="metrics-table">
+                    <!-- Data will be inserted here -->
+                </tbody>
+            </table>
+        </div>
+
+        <div class="instructions">
+            <h3>How to Use:</h3>
+            <ul>
+                <li>1. Select a scheduling algorithm</li>
+                <li>2. Add patients with different priorities</li>
+                <li>3. Watch the simulation run</li>
+                <li>4. View performance metrics below</li>
+            </ul>
+        </div>
+    </div>
 
     <script>
-        const canvas = document.getElementById('simulationCanvas');
-        const ctx = canvas.getContext('2d');
-
-        // --- Constants (mirrors the Pygame version) ---
-        const SCREEN_WIDTH = canvas.width;
-        const SCREEN_HEIGHT = canvas.height;
-        const BG_COLOR = "#f0f8ff";
-        const FONT_COLOR = "#191970";
-        const PANEL_COLOR = "#dcdcdc";
-
+        // Constants
         const PRIORITIES = {
-            1: { name: "Critical", color: "#dc143c" }, // Crimson
-            2: { name: "Urgent", color: "#ff8c00" },   // DarkOrange
-            3: { name: "Stable", color: "#ffd700" }    // Gold
+            1: { name: "Critical", color: "#e74c3c", class: "critical" },
+            2: { name: "Urgent", color: "#f39c12", class: "urgent" },
+            3: { name: "Stable", color: "#f1c40f", class: "stable" }
         };
+        
+        const ROUND_ROBIN_QUANTUM = 5;
+        const PATIENT_ADD_INTERVAL = 1500;
 
-        // --- Patient Class (JavaScript version) ---
-        class Patient {
-            constructor(priority) {
-                this.id = Math.floor(Math.random() * 900) + 100;
-                this.priority = priority;
-                this.treatment_time = Math.floor(Math.random() * 251) + 150;
-                this.remaining_time = this.treatment_time;
-                this.wait_time = 0;
-            }
-        }
-
-        // --- Button Class (JavaScript version) ---
-        class Button {
-            constructor(x, y, width, height, text, color, hoverColor) {
-                this.x = x;
-                this.y = y;
-                this.width = width;
-                this.height = height;
-                this.text = text;
-                this.color = color;
-                this.hoverColor = hoverColor;
-                this.isHovered = false;
-            }
-
-            draw() {
-                const drawColor = this.isHovered ? this.hoverColor : this.color;
-                ctx.fillStyle = drawColor;
-                ctx.strokeStyle = FONT_COLOR;
-                ctx.lineWidth = 2;
-                
-                ctx.beginPath();
-                ctx.roundRect(this.x, this.y, this.width, this.height, 10);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.fillStyle = FONT_COLOR;
-                ctx.font = "bold 20px Arial";
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                ctx.fillText(this.text, this.x + this.width / 2, this.y + this.height / 2);
-            }
-
-            isClicked(mouseX, mouseY) {
-                return mouseX > this.x && mouseX < this.x + this.width &&
-                       mouseY > this.y && mouseY < this.y + this.height;
-            }
-        }
-
-        // --- State Variables ---
+        // State
         let simulationTime = 0;
         let isPaused = true;
-        let waiting_queue = [];
-        let current_patient = null;
-        let treated_patients = [];
+        let nextPatientId = 1;
+        let activeScheduler = "priority";
+        let roundRobinTimer = 0;
+        let waitingQueue = [];
+        let currentPatient = null;
+        let treatedPatients = [];
+        let ganttChartData = [];
+        let animationFrameId = null;
+        let ganttTimeLabels = [];
+    // let lastPatientAddedTime = 0; // no longer used (patients added only by user)
 
-        const buttons = [
-            new Button(980, 150, 200, 50, "Add Critical (P1)", PRIORITIES[1].color, "#ff6347"),
-            new Button(980, 210, 200, 50, "Add Urgent (P2)", PRIORITIES[2].color, "#ffa500"),
-            new Button(980, 270, 200, 50, "Add Stable (P3)", PRIORITIES[3].color, "#ffff00"),
-            new Button(980, 400, 200, 50, "PAUSE / RESUME", "#add8e6", "#87cefa"),
-            new Button(980, 460, 200, 50, "RESET", "#d3d3d3", "#c0c0c0"),
-        ];
+        // DOM Elements
+        const timeElement = document.getElementById('time');
+        const waitingRoomElement = document.getElementById('waiting-room');
+        const treatmentRoomElement = document.getElementById('treatment-room');
+        const dischargedPatientsElement = document.getElementById('discharged-patients');
+        const ganttChartElement = document.getElementById('gantt-chart');
+        const metricsTableElement = document.getElementById('metrics-table');
+        const algoNameElement = document.getElementById('algo-name');
+        const pauseResumeButton = document.getElementById('pause-resume');
+        const resetButton = document.getElementById('reset');
+    const startButton = document.getElementById('start');
 
-        // --- Event Listeners ---
-        canvas.addEventListener('mousemove', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const mouseX = e.clientX - rect.left;
-            const mouseY = e.clientY - rect.top;
-            buttons.forEach(btn => {
-                btn.isHovered = btn.isClicked(mouseX, mouseY);
+        // Initialize scheduler buttons
+        document.querySelectorAll('.scheduler-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.scheduler-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeScheduler = btn.dataset.algo;
+                algoNameElement.textContent = btn.textContent;
             });
         });
 
-        canvas.addEventListener('click', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const mouseX = e.clientX - rect.left;
-            const mouseY = e.clientY - rect.top;
+        // Initialize patient buttons (do NOT auto-start simulation)
+        document.querySelectorAll('.patient-buttons button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                addPatient(parseInt(btn.dataset.priority));
+            });
+        });
 
-            if (buttons[0].isClicked(mouseX, mouseY)) waiting_queue.push(new Patient(1));
-            if (buttons[1].isClicked(mouseX, mouseY)) waiting_queue.push(new Patient(2));
-            if (buttons[2].isClicked(mouseX, mouseY)) waiting_queue.push(new Patient(3));
-            if (buttons[3].isClicked(mouseX, mouseY)) isPaused = !isPaused;
-            if (buttons[4].isClicked(mouseX, mouseY)) {
-                simulationTime = 0;
-                isPaused = true;
-                waiting_queue = [];
-                current_patient = null;
-                treated_patients = [];
+        // Initialize control buttons
+        // Pause/Resume toggles only when simulation has been started
+        pauseResumeButton.addEventListener('click', () => {
+            if (animationFrameId === null && isPaused) return; // nothing to resume
+            isPaused = !isPaused;
+            if (!isPaused) {
+                runSimulation();
             }
         });
 
-        // --- Drawing Functions ---
-        function drawPanel(x, y, w, h, title) {
-            ctx.fillStyle = PANEL_COLOR;
-            ctx.beginPath();
-            ctx.roundRect(x, y, w, h, 15);
-            ctx.fill();
-            
-            ctx.fillStyle = FONT_COLOR;
-            ctx.font = "bold 24px Arial";
-            ctx.textAlign = "left";
-            ctx.textBaseline = "top";
-            ctx.fillText(title, x + 20, y + 10);
-        }
-        
-        function drawPatient(patient, x, y) {
-            const width = 180, height = 80;
-            ctx.fillStyle = PRIORITIES[patient.priority].color;
-            ctx.strokeStyle = FONT_COLOR;
-            ctx.lineWidth = 2;
-            
-            ctx.beginPath();
-            ctx.roundRect(x, y, width, height, 8);
-            ctx.fill();
-            ctx.stroke();
+        // Start button: begins simulation (only when user is ready)
+        startButton.addEventListener('click', () => {
+            if (!isPaused) return; // already running
+            if (waitingQueue.length === 0) {
+                alert('Add at least one patient to start the simulation.');
+                return;
+            }
+            isPaused = false;
+            startButton.disabled = true;
+            runSimulation();
+        });
 
-            ctx.fillStyle = FONT_COLOR;
-            ctx.font = "16px Arial";
-            ctx.textAlign = "left";
-            ctx.textBaseline = "top";
-            
-            ctx.fillText(`Patient ID: ${patient.id}`, x + 10, y + 10);
-            ctx.fillText(`Priority: ${patient.priority} (${PRIORITIES[patient.priority].name})`, x + 10, y + 30);
-            ctx.fillText(`Time Left: ${patient.remaining_time}`, x + 10, y + 50);
+        resetButton.addEventListener('click', resetSimulation);
+
+        // Patient class
+        class Patient {
+            constructor(id, priority) {
+                this.id = id;
+                this.name = `P${id}`;
+                this.priority = priority;
+                this.burstTime = Math.floor(Math.random() * 15) + 5;
+                this.remainingTime = this.burstTime;
+                this.arrivalTime = simulationTime;
+                this.finishTime = 0;
+                this.waitingTime = 0;
+                this.turnaroundTime = 0;
+            }
         }
 
-        function draw() {
-            // Clear screen
-            ctx.clearRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+        // Add a new patient
+        function addPatient(priority) {
+            const patient = new Patient(nextPatientId++, priority);
+            waitingQueue.push(patient);
+            renderWaitingRoom();
+            // lastPatientAddedTime = simulationTime; // not used
+        }
 
-            // Draw Titles
-            ctx.fillStyle = FONT_COLOR;
-            ctx.font = "bold 32px Arial";
-            ctx.textAlign = "left";
-            ctx.fillText("ER Scheduling Simulation", 20, 20);
-            ctx.font = "bold 24px Arial";
-            ctx.fillText(`Simulation Time: ${simulationTime}`, 950, 20);
-            if (isPaused) {
-                ctx.fillStyle = "red";
-                ctx.fillText("PAUSED", 1000, 50);
+        // Reset simulation
+        function resetSimulation() {
+            simulationTime = 0;
+            isPaused = true;
+            nextPatientId = 1;
+            waitingQueue = [];
+            currentPatient = null;
+            treatedPatients = [];
+            ganttChartData = [];
+            roundRobinTimer = 0;
+            
+            timeElement.textContent = '0';
+            waitingRoomElement.innerHTML = '';
+            treatmentRoomElement.innerHTML = 'Doctor is available';
+            dischargedPatientsElement.innerHTML = '';
+            ganttChartElement.innerHTML = '';
+            metricsTableElement.innerHTML = '';
+            
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+            // re-enable start button
+            if (startButton) startButton.disabled = false;
+        }
+
+        // Update scheduler based on active algorithm
+        function updateScheduler() {
+            if (currentPatient) {
+                currentPatient.remainingTime--;
+                
+                if (activeScheduler === 'rr') {
+                    roundRobinTimer++;
+                }
+
+                if (currentPatient.remainingTime <= 0) {
+                    // Patient treatment completed
+                    currentPatient.finishTime = simulationTime;
+                    currentPatient.turnaroundTime = currentPatient.finishTime - currentPatient.arrivalTime;
+                    currentPatient.waitingTime = currentPatient.turnaroundTime - currentPatient.burstTime;
+                    treatedPatients.push(currentPatient);
+                    currentPatient = null;
+                    
+                    if (activeScheduler === 'rr') {
+                        roundRobinTimer = 0;
+                    }
+                } else if (activeScheduler === 'rr' && roundRobinTimer >= ROUND_ROBIN_QUANTUM) {
+                    // Round Robin quantum expired
+                    waitingQueue.push(currentPatient);
+                    currentPatient = null;
+                    roundRobinTimer = 0;
+                }
             }
 
-            // Draw Waiting Room
-            drawPanel(20, 80, 350, 600, "Waiting Room");
-            waiting_queue.forEach((patient, i) => {
-                if (i < 5) drawPatient(patient, 80, 140 + i * 100);
+            // Select next patient based on scheduling algorithm
+            if (!currentPatient && waitingQueue.length > 0) {
+                if (activeScheduler === 'priority') {
+                    // Find patient with highest priority (lowest number)
+                    let highestPriorityIndex = 0;
+                    for (let i = 1; i < waitingQueue.length; i++) {
+                        if (waitingQueue[i].priority < waitingQueue[highestPriorityIndex].priority) {
+                            highestPriorityIndex = i;
+                        }
+                    }
+                    currentPatient = waitingQueue.splice(highestPriorityIndex, 1)[0];
+                } else if (activeScheduler === 'sjf') {
+                    // Find patient with shortest burst time
+                    let shortestJobIndex = 0;
+                    for (let i = 1; i < waitingQueue.length; i++) {
+                        if (waitingQueue[i].burstTime < waitingQueue[shortestJobIndex].burstTime) {
+                            shortestJobIndex = i;
+                        }
+                    }
+                    currentPatient = waitingQueue.splice(shortestJobIndex, 1)[0];
+                } else if (activeScheduler === 'fcfs') {
+                    // First come first served
+                    currentPatient = waitingQueue.shift();
+                } else if (activeScheduler === 'rr') {
+                    // Round Robin
+                    currentPatient = waitingQueue.shift();
+                }
+            }
+
+            // Add current patient to Gantt chart
+            ganttChartData.push(currentPatient ? currentPatient.name : "Idle");
+        }
+
+        // Render waiting room
+        function renderWaitingRoom() {
+            waitingRoomElement.innerHTML = '';
+            waitingQueue.forEach(patient => {
+                const patientElement = document.createElement('div');
+                patientElement.className = `patient ${PRIORITIES[patient.priority].class}`;
+                patientElement.innerHTML = `${patient.name} (${PRIORITIES[patient.priority].name}) - ${patient.remainingTime}s`;
+                waitingRoomElement.appendChild(patientElement);
             });
-            if (waiting_queue.length > 5) {
-                 ctx.fillStyle = FONT_COLOR;
-                 ctx.font = "bold 24px Arial";
-                 ctx.fillText(`+ ${waiting_queue.length - 5} more...`, 120, 650);
-            }
+        }
 
-            // Draw Treatment Room
-            drawPanel(400, 80, 520, 250, "Treatment Room (CPU)");
-             if (current_patient) {
-                drawPatient(current_patient, 570, 160);
-                ctx.font = "60px Arial";
-                ctx.fillText("👨‍⚕️", 450, 180);
+        // Render treatment room
+        function renderTreatmentRoom() {
+            treatmentRoomElement.innerHTML = '';
+            if (currentPatient) {
+                const patientElement = document.createElement('div');
+                patientElement.className = `patient ${PRIORITIES[currentPatient.priority].class} current-patient`;
+                patientElement.innerHTML = `${currentPatient.name} (${PRIORITIES[currentPatient.priority].name}) - ${currentPatient.remainingTime}s left`;
+                treatmentRoomElement.appendChild(patientElement);
             } else {
-                ctx.fillStyle = FONT_COLOR;
-                ctx.font = "bold 24px Arial";
-                ctx.fillText("Doctor is available", 550, 180);
+                treatmentRoomElement.innerHTML = 'Doctor is available';
             }
+        }
 
-            // Draw Discharged Patients
-            drawPanel(400, 360, 520, 320, "Discharged Patients");
-             treated_patients.slice(-4).forEach((patient, i) => {
-                drawPatient(patient, 420 + (i % 2 * 250), 420 + (Math.floor(i / 2) * 100));
+        // Render discharged patients
+        function renderDischargedPatients() {
+            dischargedPatientsElement.innerHTML = '';
+            const recentPatients = treatedPatients.slice(-5);
+            recentPatients.forEach(patient => {
+                const patientElement = document.createElement('div');
+                patientElement.className = `patient ${PRIORITIES[patient.priority].class}`;
+                patientElement.innerHTML = `${patient.name} (${PRIORITIES[patient.priority].name})`;
+                dischargedPatientsElement.appendChild(patientElement);
+            });
+        }
+
+        // Render Gantt chart
+        function renderGanttChart() {
+            ganttChartElement.innerHTML = '';
+            
+            if (ganttChartData.length === 0) return;
+            
+            // Group consecutive same processes
+            const blocks = [];
+            let currentBlock = { process: ganttChartData[0], start: 0 };
+            
+            for (let i = 1; i < ganttChartData.length; i++) {
+                if (ganttChartData[i] !== currentBlock.process) {
+                    blocks.push({ ...currentBlock, end: i });
+                    currentBlock = { process: ganttChartData[i], start: i };
+                }
+            }
+            blocks.push({ ...currentBlock, end: ganttChartData.length });
+            
+            // Calculate total duration for scaling
+            const totalDuration = ganttChartData.length;
+            const containerWidth = ganttChartElement.offsetWidth;
+            
+            // Render each block
+            blocks.forEach(block => {
+                const width = ((block.end - block.start) / totalDuration) * containerWidth;
+                
+                const blockElement = document.createElement('div');
+                blockElement.className = 'gantt-bar';
+                blockElement.style.width = `${width}px`;
+                blockElement.style.left = `${(block.start / totalDuration) * containerWidth}px`;
+                blockElement.style.top = '0px';
+                
+                if (block.process !== "Idle") {
+                    const patient = [...waitingQueue, ...treatedPatients, currentPatient]
+                        .find(p => p && p.name === block.process);
+                    if (patient) {
+                        blockElement.style.background = PRIORITIES[patient.priority].color;
+                    }
+                } else {
+                    blockElement.style.background = '#bdc3c7';
+                }
+                
+                const label = document.createElement('span');
+                label.textContent = block.process;
+                label.style.margin = '0 5px';
+                label.style.color = block.process === "Idle" ? '#2c3e50' : 'white';
+                label.style.fontWeight = 'bold';
+                
+                blockElement.appendChild(label);
+                ganttChartElement.appendChild(blockElement);
+                
+                // Draw small vertical boundary lines and labels for start/end times
+                const startX = (block.start / totalDuration) * containerWidth;
+                const endX = (block.end / totalDuration) * containerWidth;
+
+                const startLine = document.createElement('div');
+                startLine.style.position = 'absolute';
+                startLine.style.left = `${startX}px`;
+                startLine.style.top = '0px';
+                startLine.style.height = '100%';
+                startLine.style.width = '1px';
+                startLine.style.background = 'rgba(0,0,0,0.08)';
+                ganttChartElement.appendChild(startLine);
+
+                const endLine = document.createElement('div');
+                endLine.style.position = 'absolute';
+                endLine.style.left = `${endX}px`;
+                endLine.style.top = '0px';
+                endLine.style.height = '100%';
+                endLine.style.width = '1px';
+                endLine.style.background = 'rgba(0,0,0,0.08)';
+                ganttChartElement.appendChild(endLine);
+
+                // Start label
+                const startLabel = document.createElement('div');
+                startLabel.textContent = block.start;
+                startLabel.style.position = 'absolute';
+                startLabel.style.left = `${startX}px`;
+                startLabel.style.top = '100%';
+                startLabel.style.transform = 'translateX(-50%)';
+                startLabel.style.fontSize = '11px';
+                startLabel.style.color = '#2c3e50';
+                ganttChartElement.appendChild(startLabel);
+
+                // End label
+                const endLabel = document.createElement('div');
+                endLabel.textContent = block.end;
+                endLabel.style.position = 'absolute';
+                endLabel.style.left = `${endX}px`;
+                endLabel.style.top = '100%';
+                endLabel.style.transform = 'translateX(-50%)';
+                endLabel.style.fontSize = '11px';
+                endLabel.style.color = '#2c3e50';
+                ganttChartElement.appendChild(endLabel);
             });
 
-            // Draw Controls
-            drawPanel(950, 80, 230, 600, "Controls");
-            buttons.forEach(btn => btn.draw());
+            // Draw timeline ticks & labels (up to 10 ticks)
+            if (totalDuration > 0) {
+                const maxTicks = 10;
+                const step = Math.max(1, Math.ceil(totalDuration / maxTicks));
+                for (let t = 0; t <= totalDuration; t += step) {
+                    const left = (t / totalDuration) * containerWidth;
+                    const tick = document.createElement('div');
+                    tick.style.position = 'absolute';
+                    tick.style.left = `${left}px`;
+                    tick.style.top = '100%';
+                    tick.style.transform = 'translateX(-50%)';
+                    tick.style.fontSize = '12px';
+                    tick.style.color = '#2c3e50';
+                    tick.textContent = t;
+                    ganttChartElement.appendChild(tick);
+                }
+            }
         }
 
-        // --- Main Simulation Loop (like the 'while running' in Pygame) ---
-        function update() {
+        // Render performance metrics
+        function renderMetrics() {
+            metricsTableElement.innerHTML = '';
+            
+            if (treatedPatients.length === 0) return;
+            
+            treatedPatients.forEach(patient => {
+                const row = document.createElement('tr');
+                
+                row.innerHTML = `
+                    <td>${patient.name}</td>
+                    <td>${patient.burstTime}</td>
+                    <td>${patient.arrivalTime}</td>
+                    <td>${patient.finishTime}</td>
+                    <td>${patient.turnaroundTime}</td>
+                    <td>${patient.waitingTime}</td>
+                `;
+                
+                metricsTableElement.appendChild(row);
+            });
+            
+            // Calculate averages
+            const avgTurnaround = treatedPatients.reduce((sum, p) => sum + p.turnaroundTime, 0) / treatedPatients.length;
+            const avgWait = treatedPatients.reduce((sum, p) => sum + p.waitingTime, 0) / treatedPatients.length;
+            
+            const avgRow = document.createElement('tr');
+            avgRow.style.fontWeight = 'bold';
+            avgRow.style.background = '#f2f2f2';
+            avgRow.innerHTML = `
+                <td colspan="4">Average</td>
+                <td>${avgTurnaround.toFixed(2)}</td>
+                <td>${avgWait.toFixed(2)}</td>
+            `;
+            
+            metricsTableElement.appendChild(avgRow);
+        }
+
+        // Main simulation loop
+        function runSimulation() {
             if (isPaused) return;
-
+            
             simulationTime++;
-
-            waiting_queue.forEach(p => p.wait_time++);
-
-            waiting_queue.sort((a, b) => a.priority - b.priority);
-
-            if (waiting_queue.length > 0) {
-                const highestPrioWaiting = waiting_queue[0];
-                if (current_patient === null) {
-                    current_patient = waiting_queue.shift();
-                } else if (highestPrioWaiting.priority < current_patient.priority) {
-                    console.log(`PREEMPTION: P${highestPrioWaiting.id} interrupts P${current_patient.id}`);
-                    waiting_queue.push(current_patient);
-                    current_patient = waiting_queue.shift();
+            timeElement.textContent = simulationTime;
+            
+            
+            updateScheduler();
+            renderWaitingRoom();
+            renderTreatmentRoom();
+            renderDischargedPatients();
+            renderGanttChart();
+            renderMetrics();
+            
+            // Continue simulation
+            // Continue simulation
+            if (!isPaused) {
+                // If there is nothing left to process, stop and re-enable Start
+                if (!currentPatient && waitingQueue.length === 0) {
+                    isPaused = true;
+                    animationFrameId = null;
+                    if (startButton) startButton.disabled = false;
+                    return;
                 }
-            }
 
-            if (current_patient) {
-                current_patient.remaining_time--;
-                if (current_patient.remaining_time <= 0) {
-                    console.log(`COMPLETED: P${current_patient.id} treated.`);
-                    treated_patients.push(current_patient);
-                    current_patient = null;
-                }
+                setTimeout(() => {
+                    animationFrameId = requestAnimationFrame(runSimulation);
+                }, 300); // Slow down the simulation for better visualization
             }
-        }
-        
-        function gameLoop() {
-            update();
-            draw();
-            requestAnimationFrame(gameLoop); // This keeps the loop running
         }
 
         // Start the simulation
-        gameLoop();
+        resetSimulation();
     </script>
 </body>
 </html>
